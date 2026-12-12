@@ -2289,6 +2289,20 @@ void dlg_onroute(struct sip_msg* req, str *route_params, void *param)
 		return;
 	}
 
+	/* a forked INVITE answered by two callees: next_state_dlg() ignores a
+	 * BYE that is not on the 200 OK leg and keeps the dialog confirmed.
+	 * Still run the within-dialog callbacks for it, so modules that fix
+	 * the request (e.g. topology_hiding) can route it to that leg */
+	if (event==DLG_EVENT_REQBYE && old_state==new_state &&
+	(new_state==DLG_STATE_CONFIRMED || new_state==DLG_STATE_CONFIRMED_NA) &&
+	dir==DLG_DIR_DOWNSTREAM &&
+	dlg->legs_no[DLG_LEG_200OK] >= DLG_FIRST_CALLEE_LEG &&
+	dst_leg >= DLG_FIRST_CALLEE_LEG &&
+	dst_leg < dlg->legs_no[DLG_LEGS_USED] &&
+	dst_leg != dlg->legs_no[DLG_LEG_200OK]) {
+		run_dlg_callbacks(DLGCB_REQ_WITHIN, dlg, req, dir, dst_leg, NULL, 0, 1);
+		return;
+	}
 
 	if (event==DLG_EVENT_REQBYE && new_state==DLG_STATE_DELETED &&
 	old_state!=DLG_STATE_DELETED) {
